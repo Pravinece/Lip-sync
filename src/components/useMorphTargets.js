@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 
 export default function useMorphTargets(scene, morphValues) {
   const meshesWithMorphs = useRef([]);
+  console.log('meshesWithMorphs: ', meshesWithMorphs);
 
   useEffect(() => {
     meshesWithMorphs.current = [];
@@ -12,6 +13,12 @@ export default function useMorphTargets(scene, morphValues) {
       }
     });
   }, [scene]);
+
+  useEffect(()=>{
+    meshesWithMorphs.current.forEach(mesh => {
+      console.log('mesh: ',mesh.name, mesh.morphTargetDictionary);
+    })
+  },[morphValues])
 
   useFrame(() => {
     meshesWithMorphs.current.forEach(mesh => {

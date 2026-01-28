@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense, useCallback } from "react";
 import { Html, Loader } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -7,8 +7,10 @@ import { Button, Input, Select } from "antd";
 import Chair from "./components/Chair";
 import Character from "./components/Character";
 import Lights from "./components/Lights";
-import axios from 'axios'
+import useAudioLipSync from "./components/useAudioLipSync";
 import CameraController from "./components/CameraController";
+import axios from 'axios';
+
 const chair = [{ id: "https://app.migotoai.com/file/uploads/other/20251111112542_2b59d285.glb" }];
 
 function App() {
@@ -22,6 +24,62 @@ function App() {
   const [lang, setLang] = useState(null);
   const audioRef = useRef(new Audio());
   const [morphValues, setMorphValues] = useState({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+  const lipSyncIntervalRef = useRef(null);
+
+  // const handleMorphUpdate = useCallback((values) => {
+  //   setMorphValues(values);
+  // }, []);
+
+  // Audio-based lip sync (commented out)
+  // useAudioLipSync(audioRef, isPlaying, handleMorphUpdate);
+
+  // Text-based lip sync
+  const visemeMap = {
+    'a': { jawOpen: 0.8, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'e': { jawOpen: 0.3, mouthFunnel: 0, mouthSmileLeft: 0.6 },
+    'i': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0.8 },
+    'o': { jawOpen: 0.4, mouthFunnel: 0.7, mouthSmileLeft: 0 },
+    'u': { jawOpen: 0.2, mouthFunnel: 0.9, mouthSmileLeft: 0 },
+    'p': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'b': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'm': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'f': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    's': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0.3 },
+    'r': { jawOpen: 0.3, mouthFunnel: 0.4, mouthSmileLeft: 0 },
+    't': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'd': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'l': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'n': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0 },
+  };
+
+  const startTextLipSync = (text) => {
+    const chars = text.toLowerCase().replace(/[^a-z\s]/g, '').split('');
+    let index = 0;
+    
+    lipSyncIntervalRef.current = setInterval(() => {
+      if (index < chars.length) {
+        const char = chars[index];
+        if (char === ' ') {
+          setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+        } else {
+          const viseme = visemeMap[char] || { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 };
+          setMorphValues(viseme);
+        }
+        index++;
+      } else {
+        clearInterval(lipSyncIntervalRef.current);
+        setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+      }
+    }, 70); // Adjust timing as needed
+  };
+
+  const stopTextLipSync = () => {
+    if (lipSyncIntervalRef.current) {
+      clearInterval(lipSyncIntervalRef.current);
+      lipSyncIntervalRef.current = null;
+    }
+    setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+  };
 
   const avatars = {
     persona_id: [{ name: "Trainer" }],
@@ -60,11 +118,12 @@ function App() {
         
         const formData = new FormData();
         formData.append("message", text);
-        formData.append("voice_id", "en-IN-AashiNeural");
+        formData.append("voice_id", "en-IN-PrabhatNeural");
         try {
           const response = await axios.post("https://meta.novactech.in:7225/speech/tts", formData,{
               headers: {
                   "Content-Type": "multipart/form-data",
+                  authorization: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NmUwZWQ5ZC0yNTY0LTRhZjUtYjJiNi1kMDNhODk4NGNkZjYiLCJyb2xlIjoiYWRtaW4iLCJjb21wYW55X2lkIjoiZDRiMmMyZmYtYzU4YS00OTgxLWE0YTAtNTRiMDRhNzFlM2I0IiwiZXhwIjoxNzcwMTg5NTM5fQ.sstvI-wEy3seOziEVoRbVM-QWHZ7jHVrvJ35QgOB5uo"
                 },
               responseType: "arraybuffer"});
 
@@ -85,18 +144,23 @@ function App() {
             audioRef.current.play().catch(err => console.error("Play error:", err));
           };
     
-          audioRef.current.onplay = () => setAudioReload(true);
+          audioRef.current.onplay = () => {
+            setAudioReload(true);
+            startTextLipSync(text); // Start text-based lip sync
+          };
           audioRef.current.onended = () => {
             URL.revokeObjectURL(audioUrl);
             setAudioReload(false);
             setIsPlaying(false);
             setIsLoading(false);
-            setLang(null)
+            setLang(null);
+            stopTextLipSync(); // Stop text-based lip sync
           };
         } catch (err) {
           console.error("TTS error:", err);
           setIsPlaying(false);
           setIsLoading(false);
+          stopTextLipSync();
         }
   };
 
