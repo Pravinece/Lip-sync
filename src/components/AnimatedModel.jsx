@@ -39,8 +39,7 @@ function AnimatedModel({ url, isPlaying, visible, animationUrl, morphValues }) {
   }, [actions]);
 
   return <primitive 
-    name={url} object={scene} visible={visible} position={[0, -0.9, 0]} scale={0.5} />;
-
+    name={url} object={scene} visible={visible} position={[0, -0.85, 0]} scale={0.5} />;
 }
 
 export default AnimatedModel

@@ -14,7 +14,7 @@ export default function CameraController({ filter }) {
       case "Body":
         // targetPosition.current.set(0, 0.14, 2.5);
         // targetLookAt.current.set(0, -0.1, 0);
-        targetPosition.current.set(0, -0.1, 0.8);
+        targetPosition.current.set(0, 0, 0.3);
         // targetLookAt.current.set(0.1, 0.16, -0.1);
         targetLookAt.current.set(0, 0, 0);
 

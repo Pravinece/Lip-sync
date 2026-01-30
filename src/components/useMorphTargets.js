@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 
 export default function useMorphTargets(scene, morphValues) {
+  // console.log('morphValues: ', morphValues);
   const meshesWithMorphs = useRef([]);
-  console.log('meshesWithMorphs: ', meshesWithMorphs);
 
   useEffect(() => {
     meshesWithMorphs.current = [];
@@ -16,7 +16,7 @@ export default function useMorphTargets(scene, morphValues) {
 
   useEffect(()=>{
     meshesWithMorphs.current.forEach(mesh => {
-      console.log('mesh: ',mesh.name, mesh.morphTargetDictionary);
+      // console.log('mesh: ',mesh.name, mesh.morphTargetDictionary);
     })
   },[morphValues])
 

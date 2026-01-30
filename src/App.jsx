@@ -35,49 +35,88 @@ function App() {
 
   // Text-based lip sync
   const visemeMap = {
-    'a': { jawOpen: 0.8, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'e': { jawOpen: 0.3, mouthFunnel: 0, mouthSmileLeft: 0.6 },
-    'i': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0.8 },
-    'o': { jawOpen: 0.4, mouthFunnel: 0.7, mouthSmileLeft: 0 },
-    'u': { jawOpen: 0.2, mouthFunnel: 0.9, mouthSmileLeft: 0 },
-    'p': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'b': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'm': { jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'f': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
-    's': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0.3 },
-    'r': { jawOpen: 0.3, mouthFunnel: 0.4, mouthSmileLeft: 0 },
-    't': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'd': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'l': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
-    'n': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'a': { jawOpen: 0.6, mouthFunnel: 0, mouthSmileLeft: 0 },
+    'e': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0.4 },
+    'i': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0.3 },
+    'o': { jawOpen: 0.3, mouthFunnel: 0.6, mouthSmileLeft: 0 },
+    'u': { jawOpen: 0.2, mouthFunnel: 0.7, mouthSmileLeft: 0 },
+    // 'v': { jawOpen: 0.3, mouthFunnel: 0, mouthSmileLeft: 0.5 },
+    // 'f': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    // 's': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0.3 },
+    // 'r': { jawOpen: 0.3, mouthFunnel: 0.4, mouthSmileLeft: 0 },
+    // 't': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    // 'd': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    // 'l': { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 },
+    // 'n': { jawOpen: 0.1, mouthFunnel: 0, mouthSmileLeft: 0 },
   };
 
+  // Vowel + last character lip sync with punctuation pauses
   const startTextLipSync = (text) => {
-    const chars = text.toLowerCase().replace(/[^a-z\s]/g, '').split('');
-    let index = 0;
+    const tokens = text.match(/[a-zA-Z]+|[.!?;,]/g) || [];
+    const audioDuration = audioRef.current?.duration || tokens.length * 0.5;
+    const totalTokens = tokens.length;
+    let tokenIndex = 0;
     
-    lipSyncIntervalRef.current = setInterval(() => {
-      if (index < chars.length) {
-        const char = chars[index];
-        if (char === ' ') {
-          setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
-        } else {
-          const viseme = visemeMap[char] || { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0 };
-          setMorphValues(viseme);
-        }
-        index++;
-      } else {
-        clearInterval(lipSyncIntervalRef.current);
+    const processToken = () => {
+      if (tokenIndex >= totalTokens) {
         setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+        return;
       }
-    }, 70); // Adjust timing as needed
+      
+      const token = tokens[tokenIndex];
+      
+      // Handle punctuation - add pause
+      if (['.', '!', '?', ';', ','].includes(token)) {
+        setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
+        tokenIndex++;
+        const pauseDuration = ['.', '!', '?'].includes(token) ? 600 : 200;
+        console.log('pauseDuration: ', pauseDuration);
+        setTimeout(processToken, pauseDuration);
+        return;
+      }
+      
+      // Process word
+      const word = token.toLowerCase();
+      const vowels = ['a', 'e', 'i', 'o', 'u'];
+      
+      const importantChars = [];
+      for (let char of word) {
+        if (vowels.includes(char)) importantChars.push(char);
+      }
+      const lastChar = word[word.length - 1];
+      if (!importantChars.includes(lastChar)) importantChars.push(lastChar);
+      
+      if (importantChars.length === 1 && importantChars[0] === lastChar) {
+        importantChars.unshift(word[0]);
+      }
+      
+      const wordDuration = (audioDuration * 1000) / totalTokens;
+      const charDuration = wordDuration / importantChars.length;
+      let charIndex = 0;
+      
+      const animateChar = () => {
+        if (charIndex >= importantChars.length) {
+          tokenIndex++;
+          setTimeout(processToken, 50);
+          return;
+        }
+        
+        const char = importantChars[charIndex];
+        const viseme = visemeMap[char] || { jawOpen: 0.2, mouthFunnel: 0, mouthSmileLeft: 0.1 };
+        setMorphValues(viseme);
+        
+        charIndex++;
+        setTimeout(animateChar, 120);
+      };
+      
+      animateChar();
+    };
+    
+    processToken();
   };
 
   const stopTextLipSync = () => {
-    if (lipSyncIntervalRef.current) {
-      clearInterval(lipSyncIntervalRef.current);
-      lipSyncIntervalRef.current = null;
-    }
+    // Clear any pending timeouts by resetting mouth
     setMorphValues({ jawOpen: 0, mouthFunnel: 0, mouthSmileLeft: 0 });
   };
 
@@ -149,12 +188,12 @@ function App() {
             startTextLipSync(text); // Start text-based lip sync
           };
           audioRef.current.onended = () => {
+            stopTextLipSync(); // Stop text-based lip sync
             URL.revokeObjectURL(audioUrl);
             setAudioReload(false);
             setIsPlaying(false);
             setIsLoading(false);
             setLang(null);
-            stopTextLipSync(); // Stop text-based lip sync
           };
         } catch (err) {
           console.error("TTS error:", err);
